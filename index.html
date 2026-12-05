@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Studio - Professional Invoice & Quote Generator</title>
+    <!-- PDF Generation Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --accent: #06b6d4;
+            --danger: #f43f5e;
+            --success: #10b981;
+            --bg-deep: #090d16;
+            --panel-bg: #111827;
+            --border-glass: rgba(255, 255, 255, 0.1);
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            padding: 25px 15px;
+            min-height: 100vh;
+        }
+
+        .studio-wrapper {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 460px 1fr;
+            gap: 25px;
+        }
+
+        @media (max-width: 1024px) {
+            .studio-wrapper {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Control Panel */
+        .control-panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-glass);
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .control-panel::-webkit-scrollbar { width: 6px; }
+        .control-panel::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin: 18px 0 10px 0;
+            color: var(--accent);
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border-glass);
+            padding-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-title:first-of-type { margin-top: 0; }
+
+        .input-group {
+            margin-bottom: 10px;
+        }
+
+        label {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: var(--text-muted);
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 9px 12px;
+            background: #1f2937;
+            border: 1px solid #374151;
+            color: white;
+            border-radius: 8px;
+            font-size: 13px;
+            outline: none;
+            transition: border 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.3);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        /* Item Editor Card */
+        .item-card-edit {
+            background: #1f2937;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px dashed #4b5563;
+            margin-bottom: 8px;
+            position: relative;
+        }
+
+        .btn-remove {
+            background: var(--danger);
+            color: white;
+            border: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            font-size: 12px;
+            cursor: pointer;
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .action-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 11px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            font-size: 14px;
+            margin-top: 12px;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+
+        .action-btn:hover { background: var(--primary-hover); }
+        .btn-cyan { background: #0891b2; }
+        .btn-cyan:hover { background: #0e7490; }
+        .btn-emerald { background: #059669; }
+        .btn-emerald:hover { background: #047857; }
+        .btn-purple { background: #7c3aed; }
+        .btn-purple:hover { background: #6d28d9; }
+
+        /* Preview Panel */
+        .preview-panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-glass);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .invoice-sheet {
+            background: #ffffff;
+            color: #111827;
+            width: 100%;
+            max-width: 760px;
+            padding: 45px;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+
+        .inv-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 25px;
+            margin-bottom: 25px;
+        }
+
+        .logo-box {
+            width: 75px;
+            height: 75px;
+            border: 2px dashed #cbd5e1;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: #f8fafc;
+            color: #64748b;
+            font-size: 11px;
+            text-align: center;
+        }
+
+        .logo-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .doc-title {
+            font-size: 28px;
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .parties-box {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 25px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        .data-table th, .data-table td {
+            border: 1px solid #e5e7eb;
+            padding: 10px;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        .data-table th {
+            background-color: #f8fafc;
+            color: #334155;
+            font-weight: 700;
+        }
+
+        .totals-box {
+            width: 270px;
+            margin-left: auto;
+            font-size: 13px;
+        }
+
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid #f3f4f6;
+            color: #4b5563;
+        }
+
+        .total-row.final {
+            font-weight: 700;
+            font-size: 15px;
+            color: #111827;
+            border-top: 2px solid #e5e7eb;
+            border-bottom: none;
+            padding-top: 8px;
+            margin-top: 4px;
+        }
+
+        .notes-footer {
+            margin-top: 30px;
+            border-top: 1px solid #f3f4f6;
+            padding-top: 12px;
+            font-size: 11px;
+            color: #6b7280;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="studio-wrapper">
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <div class="section-title">⚙️ Document Settings</div>
+            <div class="input-group">
+                <label>Document Type:</label>
+                <select id="docTypeSelect" onchange="renderStudio()">
+                    <option value="INVOICE">Invoice</option>
+                    <option value="QUOTATION">Quotation</option>
+                </select>
+            </div>
+            <div class="grid-2">
+                <div class="input-group">
+                    <label>Document Number:</label>
+                    <input type="text" id="docIdInput" value="NEX-2026-01" oninput="renderStudio()">
+                </div>
+                <div class="input-group">
+                    <label>Currency:</label>
+                    <select id="currencySelect" onchange="renderStudio()">
+                        <option value="$">USD ($)</option>
+                        <option value="€">EUR (€)</option>
+                        <option value="£">GBP (£)</option>
+                        <option value="MAD">MAD (د.م)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="section-title">🏢 Your Company</div>
+            <div class="input-group">
+                <label>Company Logo:</label>
+                <input type="file" accept="image/*" onchange="handleLogoUpload(event)">
+            </div>
+            <div class="input-group">
+                <label>Company Name:</label>
+                <input type="text" id="providerName" value="Nexus Corporation" oninput="renderStudio()">
+            </div>
+            <div class="input-group">
+                <label>Contact Info / Email:</label>
+                <input type="text" id="providerInfo" value="New York, USA | contact@nexus.com" oninput="renderStudio()">
+            </div>
+
+            <div class="section-title">👤 Client Details</div>
+            <div class="input-group">
+                <label>Client / Company Name:</label>
+                <input type="text" id="clientNameInput" value="Atlas Global Group" oninput="renderStudio()">
+            </div>
+
+            <div class="section-title">📦 Items & Services 
+                <button type="button" class="action-btn btn-cyan" style="width: auto; padding: 3px 8px; font-size: 11px; margin:0;" onclick="addNewItemRow()">+ Add Item</button>
+            </div>
+            
+            <div id="itemsListContainer"></div>
+
+            <div class="section-title">💰 Tax & Discount</div>
+            <div class="grid-2">
+                <div class="input-group">
+                    <label>Tax Rate (%):</label>
+                    <input type="number" id="taxInput" value="20" oninput="renderStudio()">
+                </div>
+                <div class="input-group">
+                    <label>Flat Discount:</label>
+                    <input type="number" id="discountInput" value="0" oninput="renderStudio()">
+                </div>
+            </div>
+
+            <div class="section-title">📝 Terms & Notes</div>
+            <div class="input-group">
+                <textarea id="notesInput" rows="2" oninput="renderStudio()">Thank you for your business. Payment is due within 7 days.</textarea>
+            </div>
+
+            <button class="action-btn btn-emerald" onclick="exportToPDF()">📥 Download High-Quality PDF</button>
+            <button class="action-btn btn-purple" onclick="alert('Link this button to your Gumroad or Lemon Squeezy product URL to start selling!')">🛒 Get Source Code ($15)</button>
+        </div>
+
+        <!-- Live Preview Panel -->
+        <div class="preview-panel">
+            <div id="printableDocument" class="invoice-sheet">
+                <div class="inv-header">
+                    <div>
+                        <div class="doc-title" id="viewDocTitle">INVOICE</div>
+                        <div style="font-size: 12px; color: #6b7280; margin-top: 4px;">
+                            <strong>No:</strong> <span id="viewDocId">NEX-2026-01</span><br>
+                            <strong>Date:</strong> <span id="viewDateNow"></span>
+                        </div>
+                    </div>
+                    <div class="logo-box" id="viewLogoBox">Logo</div>
+                </div>
+
+                <div class="parties-box">
+                    <div>
+                        <strong>From:</strong><br>
+                        <span id="viewProviderName" style="font-weight: 700;">Nexus Corporation</span><br>
+                        <span id="viewProviderInfo" style="color: #6b7280;">New York, USA</span>
+                    </div>
+                    <div style="text-align: right;">
+                        <strong>Billed To:</strong><br>
+                        <span id="viewClientName" style="font-weight: 700;">Atlas Global Group</span>
+                    </div>
+                </div>
+
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Description</th>
+                            <th style="width: 55px;">Qty</th>
+                            <th style="width: 95px;">Unit Price</th>
+                            <th style="width: 100px;">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="viewTableBody"></tbody>
+                </table>
+
+                <div class="totals-box">
+                    <div class="total-row">
+                        <span>Subtotal:</span>
+                        <span id="viewSubtotal">0.00</span>
+                    </div>
+                    <div class="total-row">
+                        <span>Discount:</span>
+                        <span id="viewDiscount">0.00</span>
+                    </div>
+                    <div class="total-row">
+                        <span>Tax (<span id="viewTaxLabel">20</span>%):</span>
+                        <span id="viewTaxAmount">0.00</span>
+                    </div>
+                    <div class="total-row final">
+                        <span>Grand Total:</span>
+                        <span id="viewGrandTotal">0.00</span>
+                    </div>
+                </div>
+
+                <div class="notes-footer" id="viewNotesBox">
+                    Thank you for your business. Payment is due within 7 days.
+                </div>
+            </div>
+            
+            <p style="font-size: 11px; color: var(--text-muted); margin-top: 15px; text-align: center;">
+                ✨ Clean Modern UI - Ready for GitHub & Instant Sales.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('viewDateNow').textContent = new Date().toLocaleDateString('en-US');
+
+        let invoiceItems = [
+            { desc: 'Advanced UI/UX Web Design & Architecture', qty: 1, price: 450 },
+            { desc: 'Full-Stack JavaScript Implementation & Integration', qty: 2, price: 200 }
+        ];
+
+        function renderStudio() {
+            const docType = document.getElementById('docTypeSelect').value;
+            const docId = document.getElementById('docIdInput').value;
+            const currency = document.getElementById('currencySelect').value;
+            const provName = document.getElementById('providerName').value;
+            const provInfo = document.getElementById('providerInfo').value;
+            const clientName = document.getElementById('clientNameInput').value;
+            const taxRate = parseFloat(document.getElementById('taxInput').value) || 0;
+            const discountVal = parseFloat(document.getElementById('discountInput').value) || 0;
+            const notesText = document.getElementById('notesInput').value;
+
+            document.getElementById('viewDocTitle').textContent = docType;
+            document.getElementById('viewDocId').textContent = docId;
+            document.getElementById('viewProviderName').textContent = provName;
+            document.getElementById('viewProviderInfo').textContent = provInfo;
+            document.getElementById('viewClientName').textContent = clientName;
+            document.getElementById('viewTaxLabel').textContent = taxRate;
+            document.getElementById('viewNotesBox').textContent = notesText;
+
+            let subtotal = 0;
+            let tableHTML = '';
+            invoiceItems.forEach((item, index) => {
+                let rowTotal = item.qty * item.price;
+                subtotal += rowTotal;
+                tableHTML += `
+                    <tr>
+                        <td>${item.desc}</td>
+                        <td>${item.qty}</td>
+                        <td>${currency} ${item.price.toFixed(2)}</td>
+                        <td>${currency} ${rowTotal.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+            document.getElementById('viewTableBody').innerHTML = tableHTML;
+
+            let taxAmount = (subtotal * taxRate) / 100;
+            let grandTotal = (subtotal - discountVal) + taxAmount;
+            if(grandTotal < 0) grandTotal = 0;
+
+            document.getElementById('viewSubtotal').textContent = `${currency} ${subtotal.toFixed(2)}`;
+            document.getElementById('viewDiscount').textContent = `${currency} ${discountVal.toFixed(2)}`;
+            document.getElementById('viewTaxAmount').textContent = `${currency} ${taxAmount.toFixed(2)}`;
+            document.getElementById('viewGrandTotal').textContent = `${currency} ${grandTotal.toFixed(2)}`;
+        }
+
+        function refreshItemEditors() {
+            const container = document.getElementById('itemsListContainer');
+            container.innerHTML = '';
+            invoiceItems.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'item-card-edit';
+                card.innerHTML = `
+                    ${invoiceItems.length > 1 ? `<button type="button" class="btn-remove" onclick="removeItemRow(${index})">×</button>` : ''}
+                    <div class="input-group" style="margin-bottom: 6px;">
+                        <label>Description:</label>
+                        <input type="text" value="${item.desc}" oninput="updateItemData(${index}, 'desc', this.value)">
+                    </div>
+                    <div class="grid-2">
+                        <div class="input-group" style="margin-bottom:0;">
+                            <label>Qty:</label>
+                            <input type="number" value="${item.qty}" oninput="updateItemData(${index}, 'qty', this.value)">
+                        </div>
+                        <div class="input-group" style="margin-bottom:0;">
+                            <label>Unit Price:</label>
+                            <input type="number" value="${item.price}" oninput="updateItemData(${index}, 'price', this.value)">
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            renderStudio();
+        }
+
+        function addNewItemRow() {
+            invoiceItems.push({ desc: 'New Item or Service', qty: 1, price: 150 });
+            refreshItemEditors();
+        }
+
+        function removeItemRow(index) {
+            invoiceItems.splice(index, 1);
+            refreshItemEditors();
+        }
+
+        function updateItemData(index, field, value) {
+            invoiceItems[index][field] = (field === 'qty' || field === 'price') ? parseFloat(value) || 0 : value;
+            renderStudio();
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('viewLogoBox').innerHTML = `<img src="${e.target.result}" alt="Logo">`;
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function exportToPDF() {
+            const element = document.getElementById('printableDocument');
+            const options = {
+                margin:       10,
+                filename:     document.getElementById('docIdInput').value + '.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().from(element).set(options).save();
+        }
+
+        refreshItemEditors();
+    </script>
+</body>
+</html>
